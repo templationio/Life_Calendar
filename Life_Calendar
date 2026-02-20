@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Notion Habit Heatmap</title>
+
+  <style>
+    :root{
+      --notion-bg: #191919;
+
+      --text: #EAF0FF;
+      --muted: rgba(234,240,255,.62);
+
+      --glassTop: rgba(20,20,24,.92);
+      --glassBot: rgba(14,14,18,.86);
+      --stroke: rgba(255,255,255,.10);
+
+      --shadow: 0 10px 26px rgba(0,0,0,.52);
+
+      --r: 22px;
+
+      /* FIXED HEIGHT (no vertical change) */
+      --h: 132px;
+
+      /* breathing room for shadow */
+      --outerPad: 18px;
+
+      /* Accent (can be customized per widget) */
+      --a1:#7C3AED;
+      --a2:#22D3EE;
+      --a3:#34D399;
+
+      /* Heatmap cell */
+      --cell: 12px;
+      --gap: 6px;
+      --cellBg: rgba(255,255,255,.06);
+      --cellStroke: rgba(255,255,255,.10);
+    }
+
+    *{ box-sizing:border-box; margin:0; padding:0; }
+    html, body { width:100%; height:100%; background: var(--notion-bg); }
+    body{
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+      color: var(--text);
+      overflow: hidden;
+    }
+
+    .widget-container{
+      width:100%;
+      height:100%;
+      background: var(--notion-bg);
+
+      display:flex;
+      flex-direction:column;
+      align-items:stretch;
+      justify-content:center;
+
+      padding: var(--outerPad);
+      overflow:hidden;
+    }
+
+    .tap{
+      width: 100%;
+      height: var(--h);
+      padding: 12px 14px;
+
+      border-radius: var(--r);
+      background: linear-gradient(180deg, var(--glassTop), var(--glassBot));
+      border: 1px solid var(--stroke);
+      box-shadow: var(--shadow);
+
+      position:relative;
+      overflow:hidden;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      transform: translateZ(0);
+
+      min-width:0;
+    }
+
+    .tap::before{
+      content:"";
+      position:absolute;
+      inset:-90px;
+      background:
+        radial-gradient(520px 280px at 15% 40%, color-mix(in srgb, var(--a1) 26%, transparent), transparent 62%),
+        radial-gradient(520px 280px at 85% 25%, color-mix(in srgb, var(--a2) 18%, transparent), transparent 60%),
+        radial-gradient(520px 280px at 70% 95%, color-mix(in srgb, var(--a3) 16%, transparent), transparent 62%);
+      filter: blur(18px);
+      opacity: .95;
+      pointer-events:none;
+    }
+
+    .row{
+      position:relative;
+      z-index:1;
+      height:100%;
+      display:grid;
+      grid-template-columns: auto 1fr auto;
+      gap: 14px;
+      align-items:start;
+      min-width:0;
+    }
+
+    .icon{
+      width:56px;height:56px;
+      border-radius: 16px;
+      display:grid;
+      place-items:center;
+      background: rgba(255,255,255,.06);
+      border: 1px solid rgba(255,255,255,.08);
+      flex: 0 0 auto;
+      margin-top: 2px;
+    }
+    .icon svg{ width:26px;height:26px; opacity:.95; }
+
+    .content{
+      min-width:0;
+      display:flex;
+      flex-direction:column;
+      gap: 10px;
+    }
+
+    .topline{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap: 10px;
+      min-width:0;
+    }
+
+    .title{
+      font-weight: 780;
+      letter-spacing: .2px;
+      font-size: 15px;
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+      min-width:0;
+    }
+
+    .rightMeta{
+      display:flex;
+      align-items:center;
+      gap: 10px;
+      flex: 0 0 auto;
+      white-space:nowrap;
+    }
+
+    .badge{
+      font-variant-numeric: tabular-nums;
+      font-weight: 800;
+      font-size: 12.5px;
+      color: rgba(234,240,255,.82);
+      padding: 5px 9px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(0,0,0,.22);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+
+    .sub{
+      display:flex;
+      align-items:center;
+      gap: 10px;
+      color: var(--muted);
+      font-size: 12.5px;
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+    }
+    .dot{
+      width:4px;height:4px;border-radius:999px;
+      background: rgba(234,240,255,.28);
+      flex:0 0 auto;
+    }
+
+    /* Heatmap grid (fixed height area) */
+    .heatwrap{
+      display:flex;
+      align-items:flex-end;
+      justify-content:space-between;
+      gap: 12px;
+      min-width:0;
+    }
+
+    .heatmap{
+      display:grid;
+      grid-template-columns: repeat(7, var(--cell));
+      grid-auto-rows: var(--cell);
+      gap: var(--gap);
+      padding: 2px 0;
+      min-width:0;
+    }
+
+    .cell{
+      width: var(--cell);
+      height: var(--cell);
+      border-radius: 5px;
+      background: var(--cellBg);
+      border: 1px solid var(--cellStroke);
+      cursor:pointer;
+      transition: transform 90ms ease, background 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+      user-select:none;
+    }
+    .cell:active{ transform: scale(.95); }
+
+    /* intensity levels (0..3) */
+    .lvl0{ background: rgba(255,255,255,.05); border-color: rgba(255,255,255,.08); }
+    .lvl1{ background: color-mix(in srgb, var(--a2) 22%, rgba(255,255,255,.04)); border-color: rgba(255,255,255,.10); }
+    .lvl2{ background: color-mix(in srgb, var(--a2) 40%, rgba(255,255,255,.03)); border-color: rgba(255,255,255,.12); }
+    .lvl3{
+      background: linear-gradient(180deg,
+        color-mix(in srgb, var(--a1) 48%, rgba(255,255,255,.02)),
+        color-mix(in srgb, var(--a3) 42%, rgba(255,255,255,.02))
+      );
+      border-color: rgba(255,255,255,.14);
+      box-shadow: 0 6px 18px rgba(0,0,0,.25);
+    }
+
+    .controls{
+      display:flex;
+      align-items:center;
+      gap: 10px;
+      flex: 0 0 auto;
+      white-space:nowrap;
+      margin-top: 2px;
+    }
+
+    .btn{
+      width:42px;height:42px;
+      border-radius: 14px;
+      border:1px solid rgba(255,255,255,.12);
+      background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.03));
+      display:grid;
+      place-items:center;
+      cursor:pointer;
+      user-select:none;
+      transition: transform 90ms ease;
+    }
+    .btn:active{ transform: translateY(1px) scale(.98); }
+    .btn svg{ width:18px;height:18px; opacity:.95; }
+
+    /* Click feedback */
+    .tap.pulse{ animation: pulseCard 240ms cubic-bezier(.2,.9,.2,1); }
+    @keyframes pulseCard{
+      0%{ transform: scale(1); }
+      40%{ transform: scale(.992); }
+      100%{ transform: scale(1); }
+    }
+    .heatmap.squish{ animation: squish 240ms cubic-bezier(.2,.9,.2,1); }
+    @keyframes squish{
+      0%{ transform: scaleX(1); }
+      45%{ transform: scaleX(.985); }
+      100%{ transform: scaleX(1); }
+    }
+
+    /* Narrow behavior: keep fixed height, hide less important */
+    @media (max-width: 560px){
+      :root{ --outerPad: 14px; --cell: 11px; --gap: 5px; }
+      .tap{ padding: 10px 12px; border-radius: 20px; }
+      .icon{ width:50px; height:50px; border-radius: 14px; }
+      .btn{ width:40px; height:40px; border-radius: 13px; }
+      .title{ font-size: 14px; }
+      .badge{ font-size: 12px; padding: 5px 8px; }
+    }
+
+    @media (max-width: 420px){
+      .sub{ display:none; } /* keep only title + heatmap + controls */
+    }
+
+    @media (max-width: 360px){
+      .icon{ display:none; }
+      .row{ grid-template-columns: 1fr auto; }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="widget-container">
+
+    <!-- Habit Heatmap -->
+    <div class="tap" id="heatWidget"
+         data-key="habit_heatmap_reading"
+         data-title="Reading Habit"
+         data-days="28"
+         style="--a1:#7C3AED;--a2:#22D3EE;--a3:#34D399;">
+      <div class="row">
+
+        <div class="icon" aria-hidden="true">
+          <!-- grid icon -->
+          <svg viewBox="0 0 24 24" fill="none">
+            <path d="M4 4h7v7H4V4Zm9 0h7v7h-7V4ZM4 13h7v7H4v-7Zm9 0h7v7h-7v-7Z"
+                  stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+          </svg>
+        </div>
+
+        <div class="content">
+          <div class="topline">
+            <div class="title" id="wTitle">Reading Habit</div>
+            <div class="rightMeta">
+              <div class="badge" id="wPct">0%</div>
+              <div class="badge" id="wStreak">Streak: 0</div>
+            </div>
+          </div>
+
+          <div class="sub" id="wSub">
+            <span id="wDone">0/28 done</span>
+            <span class="dot"></span>
+            <span id="wHint">tap squares to mark days</span>
+          </div>
+
+          <div class="heatwrap">
+            <div class="heatmap" id="heatmap" aria-label="habit heatmap"></div>
+
+            <div class="controls">
+              <button class="btn" id="resetBtn" type="button" aria-label="Reset">
+                <!-- reset icon -->
+                <svg viewBox="0 0 24 24" fill="none">
+                  <path d="M21 12a9 9 0 1 1-3-6.7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                  <path d="M21 3v6h-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- (empty right column in this widget; kept for layout consistency) -->
+        <div style="width:0;"></div>
+
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // Heatmap logic:
+    // - shows last N days (default 28)
+    // - each cell has intensity 0..3 (tap cycles levels)
+    // - stores levels in localStorage under data-key
+    // - computes completion% (levels>0 counts as done)
+    // - computes streak = consecutive days from today backwards with level>0
+
+    const card = document.getElementById("heatWidget");
+    const key = card.dataset.key || "habit_heatmap";
+    const title = card.dataset.title || "Habit";
+    const days = Math.max(7, Math.min(84, Number(card.dataset.days || 28))); // 7..84 sane range
+
+    const heatEl = document.getElementById("heatmap");
+    const wTitle = document.getElementById("wTitle");
+    const wPct = document.getElementById("wPct");
+    const wStreak = document.getElementById("wStreak");
+    const wDone = document.getElementById("wDone");
+    const resetBtn = document.getElementById("resetBtn");
+
+    wTitle.textContent = title;
+
+    const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+
+    function todayISO(d){
+      // keep it stable per local date
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth()+1).padStart(2,"0");
+      const dd = String(d.getDate()).padStart(2,"0");
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function loadState(){
+      try{
+        const raw = localStorage.getItem("heat_" + key);
+        if(!raw) return {};
+        const obj = JSON.parse(raw);
+        return (obj && typeof obj === "object") ? obj : {};
+      }catch{
+        return {};
+      }
+    }
+
+    function saveState(state){
+      localStorage.setItem("heat_" + key, JSON.stringify(state));
+    }
+
+    function buildDates(){
+      const arr = [];
+      const now = new Date();
+      // last `days` days including today, oldest -> newest
+      for(let i = days-1; i >= 0; i--){
+        const d = new Date(now);
+        d.setDate(now.getDate() - i);
+        arr.push(todayISO(d));
+      }
+      return arr;
+    }
+
+    const state = loadState();
+    const dateKeys = buildDates();
+
+    function levelClass(lvl){
+      return "lvl" + clamp(lvl,0,3);
+    }
+
+    function animateTap(){
+      card.classList.remove("pulse");
+      heatEl.classList.remove("squish");
+      void card.offsetWidth;
+      card.classList.add("pulse");
+      heatEl.classList.add("squish");
+    }
+
+    function render(){
+      heatEl.innerHTML = "";
+
+      // ensure grid rows are stable: 7 columns
+      heatEl.style.gridTemplateColumns = `repeat(7, var(--cell))`;
+
+      dateKeys.forEach((dk) => {
+        const lvl = clamp(Number(state[dk] || 0), 0, 3);
+
+        const cell = document.createElement("div");
+        cell.className = `cell ${levelClass(lvl)}`;
+        cell.title = dk;
+
+        cell.addEventListener("click", () => {
+          const cur = clamp(Number(state[dk] || 0), 0, 3);
+          const next = (cur + 1) % 4; // 0->1->2->3->0
+          state[dk] = next;
+          saveState(state);
+          renderStats();
+          cell.className = `cell ${levelClass(next)}`;
+          animateTap();
+        });
+
+        heatEl.appendChild(cell);
+      });
+
+      renderStats();
+    }
+
+    function renderStats(){
+      // completion counts days with lvl>0
+      let done = 0;
+      for(const dk of dateKeys){
+        if((state[dk] || 0) > 0) done++;
+      }
+      const pct = Math.round((done / dateKeys.length) * 100);
+      wPct.textContent = pct + "%";
+      wDone.textContent = `${done}/${dateKeys.length} done`;
+
+      // streak: from today backwards while lvl>0
+      let streak = 0;
+      for(let i = dateKeys.length - 1; i >= 0; i--){
+        const dk = dateKeys[i];
+        if((state[dk] || 0) > 0) streak++;
+        else break;
+      }
+      wStreak.textContent = `Streak: ${streak}`;
+    }
+
+    resetBtn.addEventListener("click", () => {
+      // clear only this widget key data
+      localStorage.removeItem("heat_" + key);
+      // rebuild
+      for(const k in state) delete state[k];
+      animateTap();
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>
